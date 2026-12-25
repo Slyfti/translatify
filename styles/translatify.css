@@ -42,6 +42,16 @@
     display: var(--lyricsDisplay) !important;
 }
 
+/* Translation identical to the original: show the original only, in both
+   lyrics modes ("replace" would otherwise hide it). */
+.originalLyrics.identicalLyrics {
+    display: block !important;
+}
+
+.originalLyrics.identicalLyrics ~ .newLyrics {
+    display: none !important;
+}
+
 /* Encore design-system classes from the cloned button handle base layout,
    sizing, hover, and focus states. We only need position:relative (for the
    active-dot ::after) and the colour overrides for our active/disabled states. */
