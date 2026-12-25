@@ -339,7 +339,7 @@ function processLyricsMutations(mutations) {
         for (const ns of observerState.readProviders) {
             const key = lineCacheKey(ns, lyricsText, observerState.sourceLanguage, observerState.destinationLanguage);
             if (translationCache.has(key)) {
-                replaceLyric(translationCache.get(key), wrapper);
+                replaceLyric(translationCache.get(key), wrapper, ns);
                 focusActiveLyric();
                 return;
             }
@@ -383,8 +383,9 @@ function processLyricsMutations(mutations) {
 }
 
 // Replace a lyric line in-place with its translation, preserving the original
-// element so we can restore it later.
-function replaceLyric(translatedLine, lyricsWrapper) {
+// element so we can restore it later. A Google translation identical to the
+// original is hidden, so lines already in the target language show only once.
+function replaceLyric(translatedLine, lyricsWrapper, provider) {
     if (!lyricsWrapper || translatedLine == null) return;
     if (lyricsWrapper.classList.contains("modifedLyricsWrapper")) return;
 
@@ -395,6 +396,10 @@ function replaceLyric(translatedLine, lyricsWrapper) {
 
     lyrics.setAttribute("original", originalText);
     lyrics.classList.add("originalLyrics");
+    // Set on the lyric, not the wrapper: Spotify rewrites the wrapper's classes.
+    if (provider === 'google' && translatedLine.trim() === lyrics.textContent.trim()) {
+        lyrics.classList.add("identicalLyrics");
+    }
 
     newLyrics.innerText = translatedLine;
     lyricsWrapper.appendChild(newLyrics);
@@ -405,7 +410,7 @@ async function translateAndUpdateAsync(provider, lyricsWrapper, lyricsText, sour
     try {
         const translatedLine = await translateText(provider, lyricsText, sourceLanguage, destinationLanguage);
         if (translatedLine != null) {
-            replaceLyric(translatedLine, lyricsWrapper);
+            replaceLyric(translatedLine, lyricsWrapper, provider);
         }
     } catch (error) {
         console.error('Error translating line:', error);
@@ -426,7 +431,7 @@ async function translatePerLine(provider, sourceLanguage, destinationLanguage) {
         const lyrics = wrapper.firstChild?.textContent;
         if (!lyrics) return;
         const translatedLine = await translateText(provider, lyrics, sourceLanguage, destinationLanguage);
-        if (translatedLine != null) replaceLyric(translatedLine, wrapper);
+        if (translatedLine != null) replaceLyric(translatedLine, wrapper, provider);
     });
     await Promise.all(promises);
 
@@ -600,6 +605,8 @@ async function translateBatchWithAIAndRender(sourceLanguage, destinationLanguage
             const newLyrics = wrapper.querySelector(".newLyrics");
             if (newLyrics) {
                 newLyrics.innerText = aiTranslation;
+                // The Google pre-pass may have hidden this line's translation.
+                wrapper.querySelector(".originalLyrics")?.classList.remove("identicalLyrics");
             }
         } else {
             replaceLyric(aiTranslation, wrapper);
